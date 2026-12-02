@@ -3,6 +3,7 @@ import type {
   ApiErrorCategory,
   ApiResult,
   SendMessageResponse,
+  SessionDetail,
   SessionHistoryItem,
   SessionHistoryResponse,
   SessionSummary,
@@ -24,7 +25,7 @@ export const UNKNOWN_RETRY_GUIDANCE =
   'No automatic resend was performed. Retrying reuses the same request ID, which is deduplicated only while the desktop app stays running; a desktop restart loses that protection, so check the conversation before retrying or discarding.';
 
 export interface SessionChatSnapshot {
-  session: SessionSummary;
+  session: SessionDetail;
   historyAvailable: boolean;
   historySource: 'transcript' | 'screen';
   historyItems: SessionHistoryItem[];

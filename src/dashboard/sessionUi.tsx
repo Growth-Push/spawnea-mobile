@@ -81,37 +81,50 @@ export function errorHeadingForKind(kind: DashboardErrorKind): string {
   }
 }
 
-export function statusChipVisuals(status: string): {
-  container: object;
-  dot: string;
-  text: string;
-} {
+export const sessionStatusPalette = {
+  working: {
+    accent: '#fbbf24',
+    text: '#fde68a',
+    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+    borderColor: '#d97706',
+  },
+  idle: {
+    accent: '#34d399',
+    text: '#a7f3d0',
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    borderColor: '#059669',
+  },
+  needsInput: {
+    accent: '#a78bfa',
+    text: '#ddd6fe',
+    backgroundColor: 'rgba(139, 92, 246, 0.16)',
+    borderColor: '#8b5cf6',
+  },
+};
+
+function statusChipVisuals(status: string) {
   switch (status) {
     case 'needs_input':
-      return {
-        container: sessionUiStyles.chipNeedsInput,
-        dot: '#fbbf24',
-        text: '#fde68a',
-      };
+      return sessionStatusPalette.needsInput;
     case 'working':
     case 'starting':
-      return {
-        container: sessionUiStyles.chipRunning,
-        dot: '#34d399',
-        text: '#a7f3d0',
-      };
+      return sessionStatusPalette.working;
+    case 'idle':
+      return sessionStatusPalette.idle;
     case 'error':
     case 'disconnected':
       return {
-        container: sessionUiStyles.chipError,
-        dot: '#f87171',
+        accent: '#f87171',
         text: '#fecaca',
+        backgroundColor: 'rgba(239, 68, 68, 0.16)',
+        borderColor: '#dc2626',
       };
     default:
       return {
-        container: sessionUiStyles.chipNeutral,
-        dot: '#94a3b8',
+        accent: '#94a3b8',
         text: '#cbd5e1',
+        backgroundColor: 'rgba(148, 163, 184, 0.12)',
+        borderColor: '#475569',
       };
   }
 }
@@ -151,15 +164,15 @@ export function badgeVisuals(viewState: ConnectionBadgeState): {
 }
 
 export function StatusChip({ status }: { status: string }): React.JSX.Element {
-  const visuals = statusChipVisuals(status);
+  const { accent, text, backgroundColor, borderColor } = statusChipVisuals(status);
   const label = formatSessionStatusLabel(status);
   return (
     <View
-      style={[sessionUiStyles.statusChip, visuals.container]}
+      style={[sessionUiStyles.statusChip, { backgroundColor, borderColor }]}
       accessible
       accessibilityLabel={`Status: ${label}`}>
-      <StatusGlyph status={status} color={visuals.dot} size={12} />
-      <Text style={[sessionUiStyles.statusChipText, { color: visuals.text }]}>
+      <StatusGlyph status={status} color={accent} size={12} />
+      <Text style={[sessionUiStyles.statusChipText, { color: text }]}>
         {label}
       </Text>
     </View>
@@ -191,22 +204,6 @@ export const sessionUiStyles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
-  },
-  chipNeedsInput: {
-    backgroundColor: 'rgba(245, 158, 11, 0.16)',
-    borderColor: '#d97706',
-  },
-  chipRunning: {
-    backgroundColor: 'rgba(16, 185, 129, 0.16)',
-    borderColor: '#059669',
-  },
-  chipError: {
-    backgroundColor: 'rgba(239, 68, 68, 0.16)',
-    borderColor: '#dc2626',
-  },
-  chipNeutral: {
-    backgroundColor: 'rgba(148, 163, 184, 0.12)',
-    borderColor: '#475569',
   },
   statusChipText: {
     fontSize: 11,

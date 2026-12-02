@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
-import { NativeModules, Text } from 'react-native';
+import { NativeModules, StyleSheet, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import {
   normalizeRequestedModel,
@@ -269,6 +269,27 @@ describe('status glyphs (FIXTURES)', () => {
       expect(r.root.findAllByProps({ testID: `status-glyph-${kind}` }).length).toBeGreaterThan(0);
       ReactTestRenderer.act(() => r.unmount());
     }
+  });
+
+  test('Starting shares the Working chip colors while retaining its own label', () => {
+    const colors = (status: string, label: string) => {
+      const renderer = mount(<StatusChip status={status} />);
+      try {
+        const chip = renderer.root.find(
+          node => typeof node.type === 'string' &&
+            node.props.accessibilityLabel === `Status: ${label}`,
+        );
+        const { backgroundColor, borderColor } = StyleSheet.flatten(chip.props.style);
+        const { color } = StyleSheet.flatten(chip.findByType(Text).props.style);
+        return { backgroundColor, borderColor, color };
+      } finally {
+        ReactTestRenderer.act(() => renderer.unmount());
+      }
+    };
+
+    const working = colors('working', 'Working');
+    expect(colors('starting', 'Starting')).toEqual(working);
+    expect(colors('idle', 'Idle')).not.toEqual(working);
   });
 });
 

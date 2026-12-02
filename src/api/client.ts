@@ -4,11 +4,13 @@ import {
   canonicalServerOrigin,
   validateServerUrl,
 } from '../config/validation';
+import { parseGitHubSessionLink } from './githubLinks';
 import type {
   ApiErrorCategory,
   ApiResult,
   SendMessageRequest,
   SendMessageResponse,
+  SessionDetail,
   SessionDetailResponse,
   SessionHistoryItem,
   SessionHistoryResponse,
@@ -268,6 +270,25 @@ export function sanitizeSessionSummary(session: SessionSummary): SessionSummary 
     createdAt: session.createdAt,
     lastActivityAt: session.lastActivityAt,
   };
+}
+
+function sanitizeSessionDetail(session: SessionDetail): SessionDetail {
+  const detail: SessionDetail = sanitizeSessionSummary(session);
+  const issue = parseGitHubSessionLink(session.originIssueUrl, 'issues');
+  if (issue) {
+    detail.originIssueUrl = issue.url;
+  }
+  if (Array.isArray(session.pullRequestUrls)) {
+    const urls = new Set<string>();
+    for (const value of session.pullRequestUrls) {
+      const pullRequest = parseGitHubSessionLink(value, 'pull');
+      if (pullRequest) {
+        urls.add(pullRequest.url);
+      }
+    }
+    detail.pullRequestUrls = [...urls];
+  }
+  return detail;
 }
 
 function isValidHistoryItem(value: unknown): value is SessionHistoryItem {
@@ -565,7 +586,7 @@ export class SpawneaApiClient {
         isValidSessionDetailResponse(payload) && payload.session.id === sessionId,
       payload => ({
         apiVersion: payload.apiVersion,
-        session: sanitizeSessionSummary(payload.session),
+        session: sanitizeSessionDetail(payload.session),
       }),
     );
   }

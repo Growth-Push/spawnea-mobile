@@ -38,6 +38,77 @@ describe('SpawneaApiClient', () => {
     jest.restoreAllMocks();
   });
 
+  test('keeps only canonical GitHub links from the requested session detail', async () => {
+    const session = {
+      ...makeSessionFixture(),
+      originIssueUrl: 'HTTPS://GitHub.COM/Example/Widget/issues/42?view=1',
+      pullRequestUrls: [
+        'https://github.com/Example/Widget/pull/7/',
+        'https://github.com/example/widget/pull/7#discussion',
+        'https://github.com/other/widget/pull/7',
+        'https://github.com/example/widget/pull/17',
+        'https://github.com/example/widget/issues/5',
+        'http://github.com/example/widget/pull/5',
+        'https://github.com.evil.example/example/widget/pull/5',
+        'https://github.com@evil.example/example/widget/pull/5',
+        'https://github.com/example/../widget/pull/5',
+        'https://github.com/example/widget/pull/5/files',
+        null,
+      ],
+    };
+    const reply = (data: Record<string, unknown>) => ({
+      status: 200,
+      retryAfter: null,
+      body: JSON.stringify({ apiVersion: 'v1', ...data }),
+    });
+    const request = jest
+      .fn()
+      .mockResolvedValueOnce(reply({ session }))
+      .mockResolvedValueOnce(reply({ session }))
+      .mockResolvedValueOnce(
+        reply({
+          session: {
+            ...session,
+            originIssueUrl: 1,
+            pullRequestUrls: 'invalid',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(reply({ sessions: [session] }));
+    const client = new SpawneaApiClient({ transport: { request } });
+
+    const links = await client.getSessionDetail(validConfig, session.id);
+    expect(links).toMatchObject({
+      ok: true,
+      data: {
+        session: {
+          originIssueUrl: 'https://github.com/example/widget/issues/42',
+          pullRequestUrls: [
+            'https://github.com/example/widget/pull/7',
+            'https://github.com/other/widget/pull/7',
+            'https://github.com/example/widget/pull/17',
+          ],
+        },
+      },
+    });
+    expect(
+      await client.getSessionDetail(validConfig, 'other-session'),
+    ).toMatchObject({
+      ok: false,
+      category: 'malformed_response',
+    });
+    const malformedLinks = await client.getSessionDetail(
+      validConfig,
+      session.id,
+    );
+    expect(malformedLinks.ok && malformedLinks.data.session).toEqual(
+      makeSessionFixture(),
+    );
+    const list = await client.listSessions(validConfig);
+    expect(list.ok && list.data.sessions[0]).not.toHaveProperty(
+      'pullRequestUrls',
+    );
+  });
   test('uses native SpawneaHttp transport and never calls fetch/XHR', async () => {
     const fetchSpy = jest.fn();
     const originalFetch = globalThis.fetch;
