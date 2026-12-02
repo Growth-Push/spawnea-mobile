@@ -1016,6 +1016,7 @@ export function useSessionChatSync({
 
   const activeSnapshot =
     (viewState.status === 'live' || viewState.status === 'stale') &&
+    viewState.snapshot.session.id === sessionId?.trim() &&
     credentialCache.getCachedCredentials(
       apiClient,
       viewState.snapshot.serverUrl,

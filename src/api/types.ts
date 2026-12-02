@@ -41,9 +41,14 @@ export interface SessionsListResponse {
   sessions: SessionSummary[];
 }
 
+export interface SessionDetail extends SessionSummary {
+  originIssueUrl?: string;
+  pullRequestUrls?: string[];
+}
+
 export interface SessionDetailResponse {
   apiVersion: 'v1';
-  session: SessionSummary;
+  session: SessionDetail;
 }
 
 export interface SessionOutputResponse {

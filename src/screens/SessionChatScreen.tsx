@@ -9,8 +9,10 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
   LayoutChangeEvent,
+  Linking,
   Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -26,6 +28,7 @@ import {
 } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { defaultApiClient, SpawneaApiClient } from '../api/client';
+import { parseGitHubSessionLink } from '../api/githubLinks';
 import type { SessionHistoryItem } from '../api/types';
 import {
   clearUnresolvedSubmission,
@@ -1059,6 +1062,18 @@ export function SessionChatScreen({
   const showTaskSubtitle =
     Boolean(session) && trimmedTask.length > 0 && trimmedTask !== sessionTitle;
   const branchLabel = session?.worktree?.branch?.trim() || null;
+  const issue = parseGitHubSessionLink(session?.originIssueUrl, 'issues');
+  const pullRequests = (session?.pullRequestUrls ?? []).flatMap(url => {
+    const pullRequest = parseGitHubSessionLink(url, 'pull');
+    return pullRequest ? [pullRequest] : [];
+  });
+  const pullRequestCountByNumber = new Map<string, number>();
+  for (const { number } of pullRequests) {
+    pullRequestCountByNumber.set(
+      number,
+      (pullRequestCountByNumber.get(number) ?? 0) + 1,
+    );
+  }
 
   const latestHistoryItem =
     activeSnapshot && activeSnapshot.historyItems.length > 0
@@ -1218,6 +1233,27 @@ export function SessionChatScreen({
             ) : null}
           </Pressable>
         </View>
+
+        {issue || pullRequests.length > 0 ? (
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            style={styles.githubLinks}
+            contentContainerStyle={styles.githubLinksContent}
+            testID="session-chat-github-links">
+            {issue ? <GitHubLinkAction link={issue} kind="Issue" /> : null}
+            {pullRequests.map(link => (
+              <GitHubLinkAction
+                key={link.url}
+                link={link}
+                kind="PR"
+                showRepository={
+                  (pullRequestCountByNumber.get(link.number) ?? 0) > 1
+                }
+              />
+            ))}
+          </ScrollView>
+        ) : null}
 
         {pollRemainingSeconds !== null ? (
           <View
@@ -1809,6 +1845,35 @@ export function SessionChatScreen({
  * Shared intervention bubble for user and agent turns: equal full-width compact geometry
  * with speaker color variants, compact top identity row above the bubble, and single bottom-right time.
  */
+function GitHubLinkAction({
+  link,
+  kind,
+  showRepository = false,
+}: {
+  link: NonNullable<ReturnType<typeof parseGitHubSessionLink>>;
+  kind: 'Issue' | 'PR';
+  showRepository?: boolean;
+}) {
+  const label = `${kind} #${link.number}`;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${label} in ${link.repository}`}
+      style={styles.githubLink}
+      onPress={async () => {
+        try {
+          await Linking.openURL(link.url);
+        } catch {
+          Alert.alert('Could not open GitHub link', 'Try again in a moment.');
+        }
+      }}>
+      <Text style={styles.metaBranchText}>
+        {showRepository ? `${label} · ${link.repository}` : label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function ChatMessageBubble({
   item,
   speaker,
@@ -2194,6 +2259,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#93c5fd',
     fontWeight: '600',
+  },
+  githubLinks: {
+    flexGrow: 0,
+  },
+  githubLinksContent: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  githubLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    backgroundColor: 'rgba(147, 197, 253, 0.1)',
   },
   connectionBadge: {
     flexDirection: 'row',

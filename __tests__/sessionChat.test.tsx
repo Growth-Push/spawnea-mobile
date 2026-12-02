@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
 import {
+  Alert,
   AppState,
   Keyboard,
+  Linking,
   NativeModules,
   RefreshControl,
   ScrollView,
@@ -16,6 +18,7 @@ import {
 } from '../src/api/client';
 import type {
   SendMessageResponse,
+  SessionDetail,
   SessionHistoryItem,
   SessionHistoryResponse,
 } from '../src/api/types';
@@ -124,7 +127,7 @@ function setupAppStateSpy() {
 }
 
 function makeChatTransport(overrides: {
-  session?: ReturnType<typeof makeSessionFixture>;
+  session?: SessionDetail;
   historyHandler?: (url: string) => {
     status: number;
     retryAfter?: string | null;
@@ -526,6 +529,107 @@ describe('chatModel pure helpers', () => {
 });
 
 describe('SessionChatScreen contract & failure mode fixtures', () => {
+  test('opens each validated GitHub link and updates actions when the selected session changes', async () => {
+    const issue = 'https://github.com/example/widget/issues/42';
+    const firstPull = 'https://github.com/example/widget/pull/7';
+    const collidingPull = 'https://github.com/other/widget/pull/7';
+    const secondPull = 'https://github.com/example/widget/pull/17';
+    const linked = makeChatTransport({
+      session: {
+        ...makeSessionFixture({ id: 'linked' }),
+        originIssueUrl: issue,
+        pullRequestUrls: [firstPull, collidingPull, secondPull],
+      },
+    });
+    const empty = makeChatTransport({
+      session: makeSessionFixture({ id: 'empty', name: 'No links' }),
+    });
+    const legacy = makeChatTransport({
+      session: {
+        ...makeSessionFixture({ id: 'legacy' }),
+        originIssueUrl: issue,
+      },
+    });
+    const request = jest.fn(req =>
+      req.url.includes('/empty')
+        ? empty(req)
+        : req.url.includes('/legacy')
+        ? legacy(req)
+        : linked(req),
+    );
+    const open = jest
+      .spyOn(Linking, 'openURL')
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('no activity available'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { renderer, apiClient, cache } = await renderUnlockedChatScreen({
+      sessionId: 'linked',
+      request,
+    });
+    const select = async (sessionId: string) => {
+      await ReactTestRenderer.act(async () => {
+        renderer.update(
+          <SessionChatScreen
+            sessionId={sessionId}
+            credentialCache={cache}
+            apiClient={apiClient}
+            allowDebugLoopback
+            pollIntervalMs={60_000}
+          />,
+        );
+        await flushAsync(20);
+      });
+    };
+
+    try {
+      const linkRow = renderer.root
+        .findAllByType(ScrollView)
+        .find(node => node.props.testID === 'session-chat-github-links');
+      expect(linkRow?.props.keyboardShouldPersistTaps).toBe('handled');
+      for (const [accessibleLabel, visibleLabel] of [
+        ['Issue #42 in example/widget', 'Issue #42'],
+        ['PR #7 in example/widget', 'PR #7 · example/widget'],
+        ['PR #7 in other/widget', 'PR #7 · other/widget'],
+        ['PR #17 in example/widget', 'PR #17'],
+      ]) {
+        const action = renderer.root.findAll(
+          node =>
+            node.props.accessibilityLabel === accessibleLabel &&
+            typeof node.props.onPress === 'function',
+        )[0];
+        expect(action.props.accessibilityRole).toBe('link');
+        expect(action.findByType(Text).props.children).toBe(visibleLabel);
+        await ReactTestRenderer.act(async () => action.props.onPress());
+      }
+      expect(open.mock.calls).toEqual([
+        [issue],
+        [firstPull],
+        [collidingPull],
+        [secondPull],
+      ]);
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alert).toHaveBeenCalledWith(
+        'Could not open GitHub link',
+        'Try again in a moment.',
+      );
+
+      await select('empty');
+      expect(getAllText(renderer)).toContain('No links');
+      expect(
+        renderer.root.findAllByProps({ testID: 'session-chat-github-links' }),
+      ).toHaveLength(0);
+      await select('legacy');
+      expect(getAllText(renderer)).toContain('Issue #42');
+      expect(getAllText(renderer)).not.toContain('PR #');
+    } finally {
+      await ReactTestRenderer.act(async () => renderer.unmount());
+      cache.dispose();
+      open.mockRestore();
+      alert.mockRestore();
+    }
+  });
   test('(FIXTURE) renders textTruncated warnings, collapsed tool activity expansion, and bounded output expansion', async () => {
     const request = makeChatTransport({
       historyHandler: () => ({

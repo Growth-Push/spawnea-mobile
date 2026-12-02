@@ -46,6 +46,7 @@ import {
   badgeVisuals,
   connectionBadgeLabel,
   errorHeadingForKind,
+  sessionStatusPalette,
   StatusChip,
 } from '../dashboard/sessionUi';
 import {
@@ -78,21 +79,21 @@ function categoryVisuals(category: DashboardDistributionCategory): {
   switch (category) {
     case 'need-input':
       return {
-        barBg: '#f5b952',
+        barBg: sessionStatusPalette.needsInput.accent,
         barText: '#111620',
-        dot: '#fbbf24',
+        dot: sessionStatusPalette.needsInput.accent,
       };
     case 'running':
       return {
-        barBg: '#4ade80',
-        barText: '#052e16',
-        dot: '#34d399',
+        barBg: sessionStatusPalette.working.accent,
+        barText: '#111620',
+        dot: sessionStatusPalette.working.accent,
       };
     case 'done/idle':
       return {
-        barBg: '#64748b',
-        barText: '#f8fafc',
-        dot: '#94a3b8',
+        barBg: sessionStatusPalette.idle.accent,
+        barText: '#111620',
+        dot: sessionStatusPalette.idle.accent,
       };
     case 'error':
       return {
@@ -1316,10 +1317,10 @@ const styles = StyleSheet.create({
     color: '#cbd5e1',
   },
   needsInputSection: {
-    backgroundColor: 'rgba(245, 158, 11, 0.06)',
+    backgroundColor: sessionStatusPalette.needsInput.backgroundColor,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.55)',
+    borderColor: sessionStatusPalette.needsInput.borderColor,
     padding: 12,
     gap: 10,
   },
@@ -1337,7 +1338,7 @@ const styles = StyleSheet.create({
     color: '#f0f6fc',
   },
   needsInputCountBadge: {
-    backgroundColor: '#f5b952',
+    backgroundColor: sessionStatusPalette.needsInput.accent,
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -1376,7 +1377,7 @@ const styles = StyleSheet.create({
   },
   sessionCardWrapperNeedsInput: {
     backgroundColor: '#181b22',
-    borderColor: '#d97706',
+    borderColor: sessionStatusPalette.needsInput.borderColor,
     borderWidth: 1.5,
   },
   sessionCardPressable: {
@@ -1484,12 +1485,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#fbbf24',
+    backgroundColor: sessionStatusPalette.needsInput.accent,
   },
   childNeedsInputRefText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#fcd34d',
+    color: sessionStatusPalette.needsInput.text,
   },
   childRow: {
     backgroundColor: '#0d1117',
